@@ -2,6 +2,14 @@
 
 All notable changes to `product-info-fetcher` will be documented in this file.
 
+## 0.5.3 - 2026-12-01
+
+### What's Changed
+
+* Read a JSON-LD Book with an offer as a product by @mattiasgeniar in https://github.com/GiveTwice/product-info-fetcher/pull/16
+
+**Full Changelog**: https://github.com/GiveTwice/product-info-fetcher/compare/0.5.2...0.5.3
+
 ## 0.5.2 - 2026-11-24
 
 ### What's Changed
