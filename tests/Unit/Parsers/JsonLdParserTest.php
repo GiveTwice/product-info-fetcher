@@ -223,6 +223,39 @@ it('parses json-ld product data correctly', function (string $fixture, array $ex
         ->and($result->reviewCount)->toBe($expected['reviewCount']);
 })->with('jsonld_html');
 
+it('finds the page item rather than an item from a related list', function (array $blocks, string $name) {
+    $html = implode('', array_map(fn (string $block) => '<script type="application/ld+json">'.$block.'</script>', $blocks));
+
+    expect((new JsonLdParser($html))->parse()->name)->toBe($name);
+})->with([
+    'related books listed before the product' => [[
+        '{"@type":"ItemList","itemListElement":[{"@type":"ListItem","item":{"@type":"Book","name":"Related book","offers":{"price":"9.99"}}}]}',
+        '{"@type":"Product","name":"LEGO set","offers":{"price":"49.99"}}',
+    ], 'LEGO set'],
+    'other books listed before the page book' => [[
+        '{"@graph":[{"@type":"ItemList","itemListElement":[{"@type":"ListItem","item":{"@type":"Book","name":"Other book","offers":{"price":"12.50"}}}]},{"@type":"Book","name":"The book","offers":{"price":"19.99"}}]}',
+    ], 'The book'],
+    'the page book next to a related product' => [[
+        '{"@type":"ItemPage","mainEntity":{"@type":"Book","name":"The book","offers":{"price":"19.99"}},"isRelatedTo":{"@type":"Product","name":"Bookmark","offers":{"price":"2.99"}}}',
+    ], 'The book'],
+    'a product that only appears in a list' => [[
+        '{"@type":"ItemList","itemListElement":[{"@type":"ListItem","item":{"@type":"Product","name":"LEGO set","offers":{"price":"49.99"}}}]}',
+    ], 'LEGO set'],
+]);
+
+it('reads deeply nested main entities in well under a second', function () {
+    $json = '{"@type":"ItemList","itemListElement":[{"@type":"Product","name":"LEGO set","offers":{"price":"49.99"}}]}';
+    foreach (range(1, 22) as $level) {
+        $json = '{"@type":"WebPage","mainEntity":'.$json.'}';
+    }
+    $started = hrtime(true);
+
+    $result = (new JsonLdParser('<script type="application/ld+json">'.$json.'</script>'))->parse();
+
+    expect($result->name)->toBe('LEGO set')
+        ->and((hrtime(true) - $started) / 1e9)->toBeLessThan(1.0);
+});
+
 it('marks product as complete with core fields even without optional fields', function () {
     $html = <<<'HTML'
     <!DOCTYPE html>

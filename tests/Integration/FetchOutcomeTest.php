@@ -29,6 +29,7 @@ it('classifies response outcomes without reporting wall metadata as a product', 
     [404, '<title>Recommended products</title>', FetchOutcome::Removed],
     [410, '', FetchOutcome::Removed],
     [200, '<h1>Pagina niet gevonden</h1>', FetchOutcome::Removed],
+    [200, '<title>Page Not Found | Shop</title>', FetchOutcome::Removed],
     [500, '<title>Unavailable</title>', FetchOutcome::Error],
     [200, '<title>Welcome to our storefront</title>', FetchOutcome::Incomplete],
 ]);
@@ -40,9 +41,34 @@ it('reads product data behind consent without clicking through', function () {
         ->and($result->hasProductData())->toBeTrue();
 });
 
+it('keeps a product named after a missing page', function () {
+    $html = '<title>404 Page Not Found T-Shirt | Shop</title><script type="application/ld+json">{"@type":"Product","name":"404 Page Not Found T-Shirt","image":"https://shop.example/tee.jpg","offers":{"price":"19.99","priceCurrency":"EUR"}}</script>';
+
+    expect((new ProductInfoFetcher)->setHtml($html)->parse()->outcome)->toBe(FetchOutcome::Success);
+});
+
 it('does not classify ordinary cookie notices and captcha library scripts as walls', function () {
     $result = (new ProductInfoFetcher)->setHtml('<footer>Cookies and privacy</footer><script src="recaptcha.js"></script>'.getFixture('JsonLd/complete-product.html'))->parse();
     expect($result->outcome)->toBe(FetchOutcome::Success);
+});
+
+it('reads only the text a visitor sees, however large the scripts', function (string $html, FetchOutcome $outcome) {
+    expect((new ProductInfoFetcher)->setHtml($html)->parse()->outcome)->toBe($outcome);
+})->with([
+    'a block page behind a script of several megabytes' => [fn () => '<script>'.str_repeat('a<b;', 1_500_000).'</script><h1>Access denied</h1>', FetchOutcome::Blocked],
+    'a script after a style closed with a space' => [fn () => '<style>p{}</style ><script>var error = "captcha";</script>'.getFixture('JsonLd/complete-product.html'), FetchOutcome::Success],
+    'a script after a style that never closes' => [fn () => '<style>p{}<script>var error = "captcha";</script>'.getFixture('JsonLd/complete-product.html'), FetchOutcome::Success],
+    'a block page with a script tag in a style comment' => [fn () => '<style>/* <script> */</style><h1>Access denied</h1><script src="app.js"></script>', FetchOutcome::Blocked],
+    'a product page with a closing tag in a script attribute' => [fn () => '<script data-end="</script>">var error = "captcha";</script>'.getFixture('JsonLd/complete-product.html'), FetchOutcome::Success],
+    'a product page with block words in a script' => [fn () => '<script>var error = "Access denied";</script>'.getFixture('JsonLd/complete-product.html'), FetchOutcome::Success],
+]);
+
+it('reads a page of deeply nested tags in well under a second', function () {
+    $started = hrtime(true);
+    $result = (new ProductInfoFetcher)->setHtml(str_repeat('<div>', 100_000).'<h1>Access denied</h1>')->parse();
+
+    expect($result->outcome)->toBe(FetchOutcome::Blocked)
+        ->and((hrtime(true) - $started) / 1e9)->toBeLessThan(1.0);
 });
 
 it('retains both transports and only makes one optional browser attempt', function () {

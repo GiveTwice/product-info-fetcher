@@ -55,23 +55,30 @@ class JsonLdParser implements ParserInterface
             return null;
         }
 
-        foreach ($matches[1] as $jsonString) {
-            $data = json_decode(trim($jsonString), true);
+        // Shops list related items in an ItemList.
+        // So the page's own item is looked for outside those lists first.
+        foreach ([true, false] as $skipLists) {
+            foreach ($matches[1] as $jsonString) {
+                $data = json_decode(trim($jsonString), true);
 
-            if (! is_array($data)) {
-                continue;
-            }
+                if (! is_array($data)) {
+                    continue;
+                }
 
-            $product = $this->findProduct($data);
-            if ($product !== null) {
-                return $product;
+                $product = $this->findProduct($data, $skipLists);
+                if ($product !== null) {
+                    return $product;
+                }
+
+                // Frees this block's tree before json_decode() builds the next one.
+                unset($data);
             }
         }
 
         return null;
     }
 
-    private function findProduct(array $data): ?array
+    private function findProduct(array $data, bool $skipLists): ?array
     {
         if ($this->isProductType($data)) {
             return $data;
@@ -81,14 +88,19 @@ class JsonLdParser implements ParserInterface
         }
         // Prefer the page's main entity to recommendation lists.
         if (isset($data['mainEntity']) && is_array($data['mainEntity'])) {
-            $product = $this->findProduct($data['mainEntity']);
+            $product = $this->findProduct($data['mainEntity'], $skipLists);
             if ($product !== null) {
                 return $product;
             }
         }
-        foreach ($data as $value) {
+        // mainEntity was searched above. Searching it again would double the work at every nested level.
+        $skipped = $skipLists ? ['mainEntity' => true, 'itemListElement' => true] : ['mainEntity' => true];
+        foreach ($data as $key => $value) {
+            if (isset($skipped[$key])) {
+                continue;
+            }
             if (is_array($value)) {
-                $product = $this->findProduct($value);
+                $product = $this->findProduct($value, $skipLists);
                 if ($product !== null) {
                     return $product;
                 }
