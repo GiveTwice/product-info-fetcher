@@ -69,6 +69,9 @@ class JsonLdParser implements ParserInterface
                 if ($product !== null) {
                     return $product;
                 }
+
+                // Frees this block's tree before json_decode() builds the next one.
+                unset($data);
             }
         }
 
