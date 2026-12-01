@@ -2,6 +2,7 @@
 
 namespace GiveTwice\ProductInfoFetcher\Detection;
 
+use Dom\HTMLDocument;
 use GiveTwice\ProductInfoFetcher\Enum\FetchOutcome;
 
 class PageOutcomeDetector
@@ -14,8 +15,13 @@ class PageOutcomeDetector
 
         // Only inspect visible text and specific challenge controls, not scripts or
         // footer links to privacy/cookie policies on otherwise usable product pages.
-        $visible = preg_replace('/<(script|style)\b[^>]*>.*?<\/\1>/si', '', $html);
-        $text = html_entity_decode(strip_tags($visible), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        // A parser removes the scripts, because a regex over a script of several
+        // megabytes runs out of PCRE's backtrack limit and finds no text at all.
+        $document = HTMLDocument::createFromString($html, LIBXML_NOERROR);
+        foreach ($document->querySelectorAll('script, style') as $node) {
+            $node->remove();
+        }
+        $text = $document->documentElement->textContent;
         if (preg_match('/validateCaptcha|challenge-platform|cf-chl-|id=["\']challenge-form/i', $html)
             || preg_match('/captcha|ip address.{0,60}(is blocked|temporarily blocked)|access denied|robot check|verify (that )?you are human|unusual traffic|automated access|pardon our interruption|toegang geweigerd/i', $text)
             || in_array($status, [401, 403, 429], true)) {

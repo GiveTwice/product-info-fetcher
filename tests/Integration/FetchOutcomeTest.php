@@ -45,6 +45,13 @@ it('does not classify ordinary cookie notices and captcha library scripts as wal
     expect($result->outcome)->toBe(FetchOutcome::Success);
 });
 
+it('reads only the text a visitor sees, however large the scripts', function (string $html, FetchOutcome $outcome) {
+    expect((new ProductInfoFetcher)->setHtml($html)->parse()->outcome)->toBe($outcome);
+})->with([
+    'a block page behind a very large script' => [fn () => '<script>'.str_repeat('a<b;', 1_500_000).'</script><h1>Access denied</h1>', FetchOutcome::Blocked],
+    'a product page with block words in a script' => [fn () => '<script>var error = "Access denied";</script>'.getFixture('JsonLd/complete-product.html'), FetchOutcome::Success],
+]);
+
 it('retains both transports and only makes one optional browser attempt', function () {
     $browser = new class extends HeadlessFetcher
     {
