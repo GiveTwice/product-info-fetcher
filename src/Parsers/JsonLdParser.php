@@ -98,9 +98,23 @@ class JsonLdParser implements ParserInterface
         return null;
     }
 
+    /**
+     * Book is not a Product in schema.org, but bookshops mark up the books they sell as a Book with an offer.
+     * A Book without an offer is usually a review or an author page, so it does not count.
+     */
     private function isProductType(array $data): bool
     {
-        return $this->matchesSchemaType($data['@type'] ?? null, 'Product');
+        $type = $data['@type'] ?? null;
+
+        if ($this->matchesSchemaType($type, 'Product')) {
+            return true;
+        }
+
+        if (! isset($data['offers'])) {
+            return false;
+        }
+
+        return $this->matchesSchemaType($type, 'Book');
     }
 
     private function isProductGroupType(array $data): bool
