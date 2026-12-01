@@ -223,6 +223,13 @@ it('parses json-ld product data correctly', function (string $fixture, array $ex
         ->and($result->reviewCount)->toBe($expected['reviewCount']);
 })->with('jsonld_html');
 
+it('prefers the page product to a related book listed before it', function () {
+    $result = (new JsonLdParser(getFixture('JsonLd/related-book-before-product.html')))->parse();
+
+    expect($result->name)->toBe('LEGO set')
+        ->and($result->priceInCents)->toBe(4999);
+});
+
 it('marks product as complete with core fields even without optional fields', function () {
     $html = <<<'HTML'
     <!DOCTYPE html>

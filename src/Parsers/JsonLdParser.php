@@ -55,40 +55,12 @@ class JsonLdParser implements ParserInterface
             return null;
         }
 
-        foreach ($matches[1] as $jsonString) {
-            $data = json_decode(trim($jsonString), true);
+        $blocks = array_filter(array_map(fn (string $json): mixed => json_decode(trim($json), true), $matches[1]), 'is_array');
 
-            if (! is_array($data)) {
-                continue;
-            }
-
-            $product = $this->findProduct($data);
-            if ($product !== null) {
-                return $product;
-            }
-        }
-
-        return null;
-    }
-
-    private function findProduct(array $data): ?array
-    {
-        if ($this->isProductType($data)) {
-            return $data;
-        }
-        if ($this->isProductGroupType($data)) {
-            return $this->extractFromProductGroup($data);
-        }
-        // Prefer the page's main entity to recommendation lists.
-        if (isset($data['mainEntity']) && is_array($data['mainEntity'])) {
-            $product = $this->findProduct($data['mainEntity']);
-            if ($product !== null) {
-                return $product;
-            }
-        }
-        foreach ($data as $value) {
-            if (is_array($value)) {
-                $product = $this->findProduct($value);
+        // A page can list a related book before its own product, so every block is searched for a Product first.
+        foreach ([$this->isProductType(...), $this->isBookForSale(...)] as $isProduct) {
+            foreach ($blocks as $data) {
+                $product = $this->findProduct($data, $isProduct);
                 if ($product !== null) {
                     return $product;
                 }
@@ -99,22 +71,52 @@ class JsonLdParser implements ParserInterface
     }
 
     /**
+     * @param  callable(array): bool  $isProduct
+     */
+    private function findProduct(array $data, callable $isProduct): ?array
+    {
+        if ($isProduct($data)) {
+            return $data;
+        }
+        if ($this->isProductGroupType($data)) {
+            return $this->extractFromProductGroup($data);
+        }
+        // Prefer the page's main entity to recommendation lists.
+        if (isset($data['mainEntity']) && is_array($data['mainEntity'])) {
+            $product = $this->findProduct($data['mainEntity'], $isProduct);
+            if ($product !== null) {
+                return $product;
+            }
+        }
+        foreach ($data as $value) {
+            if (is_array($value)) {
+                $product = $this->findProduct($value, $isProduct);
+                if ($product !== null) {
+                    return $product;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private function isProductType(array $data): bool
+    {
+        return $this->matchesSchemaType($data['@type'] ?? null, 'Product');
+    }
+
+    /**
+     * Checks whether a JSON-LD item is a book that the page sells.
      * Book is not a Product in schema.org, but bookshops mark up the books they sell as a Book with an offer.
      * A Book without an offer is usually a review or an author page, so it does not count.
      */
-    private function isProductType(array $data): bool
+    private function isBookForSale(array $data): bool
     {
-        $type = $data['@type'] ?? null;
-
-        if ($this->matchesSchemaType($type, 'Product')) {
-            return true;
-        }
-
         if (! isset($data['offers'])) {
             return false;
         }
 
-        return $this->matchesSchemaType($type, 'Book');
+        return $this->matchesSchemaType($data['@type'] ?? null, 'Book');
     }
 
     private function isProductGroupType(array $data): bool
