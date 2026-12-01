@@ -58,6 +58,8 @@ it('reads only the text a visitor sees, however large the scripts', function (st
     'a block page behind a script of several megabytes' => [fn () => '<script>'.str_repeat('a<b;', 1_500_000).'</script><h1>Access denied</h1>', FetchOutcome::Blocked],
     'a script after a style closed with a space' => [fn () => '<style>p{}</style ><script>var error = "captcha";</script>'.getFixture('JsonLd/complete-product.html'), FetchOutcome::Success],
     'a script after a style that never closes' => [fn () => '<style>p{}<script>var error = "captcha";</script>'.getFixture('JsonLd/complete-product.html'), FetchOutcome::Success],
+    'a block page with a script tag in a style comment' => [fn () => '<style>/* <script> */</style><h1>Access denied</h1><script src="app.js"></script>', FetchOutcome::Blocked],
+    'a product page with a closing tag in a script attribute' => [fn () => '<script data-end="</script>">var error = "captcha";</script>'.getFixture('JsonLd/complete-product.html'), FetchOutcome::Success],
     'a product page with block words in a script' => [fn () => '<script>var error = "Access denied";</script>'.getFixture('JsonLd/complete-product.html'), FetchOutcome::Success],
 ]);
 

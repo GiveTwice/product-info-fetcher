@@ -40,26 +40,34 @@ class PageOutcomeDetector
 
     /**
      * Removes every script and style block, so the code inside them is not read as page text.
-     * It scans with a search per tag instead of one regex over the whole block. On a script of
-     * several megabytes such a regex runs out of PCRE's backtrack limit and returns null.
-     * Scripts and styles get separate passes, so a style without a closing tag cannot leave
-     * the scripts after it in the text.
+     * It gives the same result as the regex /<(script|style)\b[^>]*>.*?<\/\1\s*>/si, walking the
+     * page with plain searches. On a script of several megabytes that regex runs out of PCRE's
+     * backtrack limit and returns null.
      */
     private function withoutScriptsAndStyles(string $html): string
     {
-        foreach (['script', 'style'] as $tag) {
-            $visible = '';
-            $offset = 0;
-            while (preg_match('/<'.$tag.'\b/i', $html, $open, PREG_OFFSET_CAPTURE, $offset) === 1) {
-                if (preg_match('/<\/'.$tag.'\s*+>/i', $html, $close, PREG_OFFSET_CAPTURE, $open[0][1]) !== 1) {
+        $visible = '';
+        $offset = 0;
+        $tags = ['script', 'style'];
+        while (preg_match('/<('.implode('|', $tags).')\b/i', $html, $open, PREG_OFFSET_CAPTURE, $offset) === 1) {
+            $tagEnd = strpos($html, '>', $open[0][1]);
+            if ($tagEnd === false) {
+                break;
+            }
+            $tag = strtolower($open[1][0]);
+            if (preg_match('/<\/'.$tag.'\s*+>/i', $html, $close, PREG_OFFSET_CAPTURE, $tagEnd) !== 1) {
+                // No later block of this kind can close either, so the walk only looks for the other kind.
+                $tags = array_diff($tags, [$tag]);
+                if ($tags === []) {
                     break;
                 }
-                $visible .= substr($html, $offset, $open[0][1] - $offset);
-                $offset = $close[0][1] + strlen($close[0][0]);
+
+                continue;
             }
-            $html = $visible.substr($html, $offset);
+            $visible .= substr($html, $offset, $open[0][1] - $offset);
+            $offset = $close[0][1] + strlen($close[0][0]);
         }
 
-        return $html;
+        return $visible.substr($html, $offset);
     }
 }
