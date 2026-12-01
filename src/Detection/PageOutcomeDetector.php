@@ -40,23 +40,26 @@ class PageOutcomeDetector
 
     /**
      * Removes every script and style block, so the code inside them is not read as page text.
-     * It scans with stripos instead of a regex over the whole block. On a script of several
-     * megabytes such a regex runs out of PCRE's backtrack limit and returns null.
+     * It scans with a search per tag instead of one regex over the whole block. On a script of
+     * several megabytes such a regex runs out of PCRE's backtrack limit and returns null.
+     * Scripts and styles get separate passes, so a style without a closing tag cannot leave
+     * the scripts after it in the text.
      */
     private function withoutScriptsAndStyles(string $html): string
     {
-        $visible = '';
-        $offset = 0;
-        while (preg_match('/<(script|style)\b/i', $html, $open, PREG_OFFSET_CAPTURE, $offset) === 1) {
-            $closeTag = '</'.$open[1][0].'>';
-            $close = stripos($html, $closeTag, $open[0][1]);
-            if ($close === false) {
-                break;
+        foreach (['script', 'style'] as $tag) {
+            $visible = '';
+            $offset = 0;
+            while (preg_match('/<'.$tag.'\b/i', $html, $open, PREG_OFFSET_CAPTURE, $offset) === 1) {
+                if (preg_match('/<\/'.$tag.'\s*+>/i', $html, $close, PREG_OFFSET_CAPTURE, $open[0][1]) !== 1) {
+                    break;
+                }
+                $visible .= substr($html, $offset, $open[0][1] - $offset);
+                $offset = $close[0][1] + strlen($close[0][0]);
             }
-            $visible .= substr($html, $offset, $open[0][1] - $offset);
-            $offset = $close + strlen($closeTag);
+            $html = $visible.substr($html, $offset);
         }
 
-        return $visible.substr($html, $offset);
+        return $html;
     }
 }
