@@ -32,6 +32,12 @@ class PageOutcomeDetector
             return FetchOutcome::Removed;
         }
 
+        // Only the title, because the whole page is discarded as removed, and a product
+        // page can mention a missing page in its text, for example in a review.
+        if (preg_match('/page not found/i', $document->title)) {
+            return FetchOutcome::Removed;
+        }
+
         if (preg_match('/consent\.(amazon|bol)\.|\/consent(?:[\/?]|$)/i', $url ?? '')
             || preg_match('/before you continue|voordat je (verder|doorgaat)|avant de continuer|bevor sie fortfahren|accepteer.{0,35}cookies om|accept.{0,35}cookies to continue/iu', $text)
             || preg_match('/<(form|div|section)[^>]*(id|class)=["\'][^"\']*(consent-wall|cookie-wall|consent-page)[^"\']*["\']/i', $html)) {

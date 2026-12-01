@@ -29,6 +29,7 @@ it('classifies response outcomes without reporting wall metadata as a product', 
     [404, '<title>Recommended products</title>', FetchOutcome::Removed],
     [410, '', FetchOutcome::Removed],
     [200, '<h1>Pagina niet gevonden</h1>', FetchOutcome::Removed],
+    [200, '<title>Page Not Found | Shop</title>', FetchOutcome::Removed],
     [500, '<title>Unavailable</title>', FetchOutcome::Error],
     [200, '<title>Welcome to our storefront</title>', FetchOutcome::Incomplete],
 ]);
