@@ -2,7 +2,6 @@
 
 namespace GiveTwice\ProductInfoFetcher\Detection;
 
-use Dom\HTMLDocument;
 use GiveTwice\ProductInfoFetcher\Enum\FetchOutcome;
 
 class PageOutcomeDetector
@@ -15,13 +14,7 @@ class PageOutcomeDetector
 
         // Only inspect visible text and specific challenge controls, not scripts or
         // footer links to privacy/cookie policies on otherwise usable product pages.
-        // A parser removes the scripts, because a regex over a script of several
-        // megabytes runs out of PCRE's backtrack limit and finds no text at all.
-        $document = HTMLDocument::createFromString($html, LIBXML_NOERROR);
-        foreach ($document->querySelectorAll('script, style') as $node) {
-            $node->remove();
-        }
-        $text = $document->documentElement->textContent;
+        $text = html_entity_decode(strip_tags($this->withoutScriptsAndStyles($html)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
         if (preg_match('/validateCaptcha|challenge-platform|cf-chl-|id=["\']challenge-form/i', $html)
             || preg_match('/captcha|ip address.{0,60}(is blocked|temporarily blocked)|access denied|robot check|verify (that )?you are human|unusual traffic|automated access|pardon our interruption|toegang geweigerd/i', $text)
             || in_array($status, [401, 403, 429], true)) {
@@ -43,5 +36,27 @@ class PageOutcomeDetector
         }
 
         return null;
+    }
+
+    /**
+     * Removes every script and style block, so the code inside them is not read as page text.
+     * It scans with stripos instead of a regex over the whole block. On a script of several
+     * megabytes such a regex runs out of PCRE's backtrack limit and returns null.
+     */
+    private function withoutScriptsAndStyles(string $html): string
+    {
+        $visible = '';
+        $offset = 0;
+        while (preg_match('/<(script|style)\b/i', $html, $open, PREG_OFFSET_CAPTURE, $offset) === 1) {
+            $closeTag = '</'.$open[1][0].'>';
+            $close = stripos($html, $closeTag, $open[0][1]);
+            if ($close === false) {
+                break;
+            }
+            $visible .= substr($html, $offset, $open[0][1] - $offset);
+            $offset = $close + strlen($closeTag);
+        }
+
+        return $visible.substr($html, $offset);
     }
 }

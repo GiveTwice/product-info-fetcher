@@ -59,6 +59,14 @@ it('reads only the text a visitor sees, however large the scripts', function (st
     'a product page with block words in a script' => [fn () => '<script>var error = "Access denied";</script>'.getFixture('JsonLd/complete-product.html'), FetchOutcome::Success],
 ]);
 
+it('reads a page of deeply nested tags in well under a second', function () {
+    $started = hrtime(true);
+    $result = (new ProductInfoFetcher)->setHtml(str_repeat('<div>', 100_000).'<h1>Access denied</h1>')->parse();
+
+    expect($result->outcome)->toBe(FetchOutcome::Blocked)
+        ->and((hrtime(true) - $started) / 1e9)->toBeLessThan(1.0);
+});
+
 it('retains both transports and only makes one optional browser attempt', function () {
     $browser = new class extends HeadlessFetcher
     {
