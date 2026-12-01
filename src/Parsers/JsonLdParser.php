@@ -57,7 +57,8 @@ class JsonLdParser implements ParserInterface
 
         $blocks = array_map(fn (string $json) => json_decode(trim($json), true), $matches[1]);
 
-        // Shops list related items in an ItemList, so the page's own item is looked for outside those lists first.
+        // Shops list related items in an ItemList.
+        // So the page's own item is looked for outside those lists first.
         return $this->findProduct($blocks, skipLists: true) ?? $this->findProduct($blocks, skipLists: false);
     }
 
