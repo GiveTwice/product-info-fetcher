@@ -41,6 +41,12 @@ it('reads product data behind consent without clicking through', function () {
         ->and($result->hasProductData())->toBeTrue();
 });
 
+it('keeps a product named after a missing page', function () {
+    $html = '<title>404 Page Not Found T-Shirt | Shop</title><script type="application/ld+json">{"@type":"Product","name":"404 Page Not Found T-Shirt","image":"https://shop.example/tee.jpg","offers":{"price":"19.99","priceCurrency":"EUR"}}</script>';
+
+    expect((new ProductInfoFetcher)->setHtml($html)->parse()->outcome)->toBe(FetchOutcome::Success);
+});
+
 it('does not classify ordinary cookie notices and captcha library scripts as walls', function () {
     $result = (new ProductInfoFetcher)->setHtml('<footer>Cookies and privacy</footer><script src="recaptcha.js"></script>'.getFixture('JsonLd/complete-product.html'))->parse();
     expect($result->outcome)->toBe(FetchOutcome::Success);

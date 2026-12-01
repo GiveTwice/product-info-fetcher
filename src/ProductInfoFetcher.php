@@ -337,7 +337,13 @@ class ProductInfoFetcher
         $result->finalUrl = $attempt?->finalUrl ?? $this->url;
         $result->httpStatus = $attempt?->statusCode;
         $result->attempts = $this->attempts;
-        $result->outcome = $outcome ?? ($result->hasProductData() ? FetchOutcome::Success : FetchOutcome::Incomplete);
+        // A page without a product that is named "Page not found" is a shop's soft 404.
+        // This is checked after parsing, so a real product with that phrase in its name keeps its data.
+        $result->outcome = $outcome ?? match (true) {
+            $result->hasProductData() => FetchOutcome::Success,
+            stripos($result->name ?? '', 'page not found') !== false => FetchOutcome::Removed,
+            default => FetchOutcome::Incomplete,
+        };
         if ($outcome === null && ! $result->hasProductData() && ($attempt?->error !== null || $attempt?->timedOut)) {
             $result->outcome = FetchOutcome::Error;
         }
