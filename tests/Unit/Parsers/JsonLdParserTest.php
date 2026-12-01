@@ -243,6 +243,19 @@ it('finds the page item rather than an item from a related list', function (arra
     ], 'LEGO set'],
 ]);
 
+it('reads deeply nested main entities in well under a second', function () {
+    $json = '{"@type":"ItemList","itemListElement":[{"@type":"Product","name":"LEGO set","offers":{"price":"49.99"}}]}';
+    foreach (range(1, 22) as $level) {
+        $json = '{"@type":"WebPage","mainEntity":'.$json.'}';
+    }
+    $started = hrtime(true);
+
+    $result = (new JsonLdParser('<script type="application/ld+json">'.$json.'</script>'))->parse();
+
+    expect($result->name)->toBe('LEGO set')
+        ->and((hrtime(true) - $started) / 1e9)->toBeLessThan(1.0);
+});
+
 it('marks product as complete with core fields even without optional fields', function () {
     $html = <<<'HTML'
     <!DOCTYPE html>

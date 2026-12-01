@@ -77,8 +77,9 @@ class JsonLdParser implements ParserInterface
                 return $product;
             }
         }
-        $children = $skipLists ? array_diff_key($data, ['itemListElement' => true]) : $data;
-        foreach ($children as $value) {
+        // mainEntity was searched above. Searching it again would double the work at every nested level.
+        $skipped = $skipLists ? ['mainEntity' => true, 'itemListElement' => true] : ['mainEntity' => true];
+        foreach (array_diff_key($data, $skipped) as $value) {
             if (is_array($value)) {
                 $product = $this->findProduct($value, $skipLists);
                 if ($product !== null) {
