@@ -2,6 +2,14 @@
 
 All notable changes to `product-info-fetcher` will be documented in this file.
 
+## 0.5.4 - 2026-12-01
+
+### What's Changed
+
+* Look past related-item lists in JSON-LD, and keep block detection working on huge pages by @mattiasgeniar in https://github.com/GiveTwice/product-info-fetcher/pull/17
+
+**Full Changelog**: https://github.com/GiveTwice/product-info-fetcher/compare/0.5.3...0.5.4
+
 ## 0.5.3 - 2026-12-01
 
 ### What's Changed
